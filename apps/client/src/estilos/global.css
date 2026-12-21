@@ -1,0 +1,126 @@
+/* Estilos globales: variables, reset mínimo, foco visible y utilidades. */
+
+:root {
+  --color-texto: #14213d;
+  --color-fondo: #f6f7f9;
+  --color-superficie: #ffffff;
+  --color-primario: #1f7a4d;
+  --color-primario-oscuro: #14563a;
+  --color-error: #b42318;
+  --color-exito: #067647;
+  --color-borde: #cfd4dc;
+  --color-enlace: #175cd3;
+  --color-foco: #175cd3;
+  --radio: 6px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    sans-serif;
+  line-height: 1.5;
+}
+
+h1,
+h2 {
+  line-height: 1.2;
+}
+
+a {
+  color: var(--color-enlace);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* Foco visible en todos los elementos interactivos (punto 7 del núcleo). */
+:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+}
+
+/* Enlace "saltar al contenido": visible solo cuando recibe el foco. */
+.saltar-al-contenido {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  padding: 0.75rem 1rem;
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  z-index: 10;
+}
+
+.saltar-al-contenido:focus {
+  left: 0;
+}
+
+/* Layout de la página. */
+.cabecera {
+  padding: 1.5rem 1rem 1rem;
+  background: var(--color-primario);
+  color: #ffffff;
+}
+
+.cabecera h1 {
+  margin: 0;
+}
+
+.cabecera p {
+  margin: 0.25rem 0 0;
+}
+
+.contenido {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: flex-start;
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+.estado {
+  padding: 0.75rem 1rem;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.estado-error {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.catalogo {
+  flex: 1 1 18rem;
+  padding: 1.5rem;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.catalogo h2 {
+  margin-top: 0;
+}
+
+.pie {
+  padding: 1rem;
+  text-align: center;
+  color: #475467;
+  font-size: 0.85rem;
+}
