@@ -12,6 +12,8 @@
     "apps/*"
   ],
   "scripts": {
+    "check": "node scripts/verificarProhibidos.mjs && npm run check:ts && npm run lint",
+    "check:ts": "npm run check --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -19,6 +21,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0"
