@@ -1,0 +1,23 @@
+# Dependencias
+node_modules/
+
+# Compilación
+dist/
+*.tsbuildinfo
+
+# Cobertura de tests
+coverage/
+
+# Variables de entorno
+.env
+.env.local
+
+# Playwright
+test-results/
+playwright-report/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
