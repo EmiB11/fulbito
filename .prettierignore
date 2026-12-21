@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+package-lock.json
+docs/capturas
+test-results
+playwright-report
+ESPECIFICACION.md
