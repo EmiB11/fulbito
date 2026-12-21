@@ -24,9 +24,16 @@ export const reservaInputSchema = z.object({
   fecha: z
     .string({ error: () => ({ message: MENSAJE_FECHA_INVALIDA }) })
     .trim()
-    .regex(RE_FECHA, MENSAJE_FECHA_INVALIDA)
-    .refine(esFechaReal, MENSAJE_FECHA_INVALIDA)
-    .refine((fecha) => fecha >= fechaDeHoy(), MENSAJE_FECHA_PASADA),
+    .superRefine((fecha, contexto) => {
+      // Un solo mensaje por campo: si el formato ya falló, no seguimos revisando.
+      if (!RE_FECHA.test(fecha) || !esFechaReal(fecha)) {
+        contexto.addIssue({ code: 'custom', message: MENSAJE_FECHA_INVALIDA });
+        return;
+      }
+      if (fecha < fechaDeHoy()) {
+        contexto.addIssue({ code: 'custom', message: MENSAJE_FECHA_PASADA });
+      }
+    }),
   horaInicio: z
     .string({ error: () => ({ message: MENSAJE_HORARIO }) })
     .trim()

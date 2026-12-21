@@ -68,8 +68,12 @@ export const disponibilidadQuerySchema = z.object({
   fecha: z
     .string({ error: () => ({ message: MENSAJE_FECHA_INVALIDA }) })
     .trim()
-    .regex(RE_FECHA, MENSAJE_FECHA_INVALIDA)
-    .refine(esFechaReal, MENSAJE_FECHA_INVALIDA),
+    .superRefine((fecha, contexto) => {
+      // Un solo mensaje por campo: si el formato ya falló, no seguimos revisando.
+      if (!RE_FECHA.test(fecha) || !esFechaReal(fecha)) {
+        contexto.addIssue({ code: 'custom', message: MENSAJE_FECHA_INVALIDA });
+      }
+    }),
   canchaId: z
     .string({ error: () => ({ message: MENSAJE_CANCHA }) })
     .trim()
