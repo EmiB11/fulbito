@@ -247,3 +247,100 @@ describe('PaginaPanel — etiquetas accesibles (punto 7)', () => {
     expect(screen.getByLabelText('Buscar por nombre')).toBeInTheDocument();
   });
 });
+
+describe('PaginaPanel — actualización optimista con reversión (punto 3)', () => {
+  /** Cuerpo idéntico al que devuelve el servidor con SIMULAR_FALLO=true. */
+  const respuestaFallo = (): Response =>
+    new Response(
+      JSON.stringify({
+        codigo: 'ERROR_INTERNO',
+        mensaje: 'No se pudo guardar el cambio. Probá de nuevo.',
+      }),
+      { status: 500, headers: { 'Content-Type': 'application/json' } },
+    );
+
+  it('la fila cambia al instante y, si el servidor falla, se revierte con el aviso', async () => {
+    const usuario = userEvent.setup();
+    const patchesPendientes: ((respuesta: Response) => void)[] = [];
+
+    const mock = instalarFetch((_url, init) => {
+      if (init?.method === 'PATCH') {
+        // El PATCH queda en pausa: el test decide cuándo y cómo responde.
+        return new Promise<Response>((completar) => {
+          patchesPendientes.push(completar);
+        });
+      }
+      return Promise.resolve(
+        respuesta(listado([reservaDe({ id: 'r1', nombreCliente: 'Ana Torres' })])),
+      );
+    });
+
+    pintar('/reservas');
+    await screen.findByText('Ana Torres');
+
+    const fila = screen.getByText('Ana Torres').closest('tr');
+    if (!fila) throw new Error('Se esperaba una fila para Ana Torres');
+
+    await usuario.click(within(fila).getByRole('button', { name: 'Cancelar' }));
+
+    // Optimismo: el PATCH sigue pendiente, así que "Cancelada" solo puede
+    // venir del cambio optimista en caché.
+    await waitFor(() => expect(within(fila).getByText('Cancelada')).toBeInTheDocument());
+    expect(within(fila).queryByRole('button', { name: 'Cancelar' })).toBeNull();
+    expect(mock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true);
+
+    // El servidor responde 500 (como con SIMULAR_FALLO=true).
+    patchesPendientes[0]?.(respuestaFallo());
+
+    // Aviso con el motivo del fallo.
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent('No se pudo guardar el cambio. Probá de nuevo.');
+
+    // Reversión: la fila vuelve al estado anterior.
+    await waitFor(() => expect(within(fila).getByText('Confirmada')).toBeInTheDocument());
+    expect(within(fila).queryByText('Cancelada')).toBeNull();
+  });
+
+  it('marca la seña como pagada al instante y revalida la lista al terminar', async () => {
+    const usuario = userEvent.setup();
+    const patchesPendientes: ((respuesta: Response) => void)[] = [];
+    let pedidosListado = 0;
+
+    instalarFetch((_url, init) => {
+      if (init?.method === 'PATCH') {
+        return new Promise<Response>((completar) => {
+          patchesPendientes.push(completar);
+        });
+      }
+      pedidosListado += 1;
+      // Tras el PATCH exitoso, el servidor ya devuelve la seña pagada.
+      const estadoSena = pedidosListado > 1 ? 'pagada' : 'pendiente';
+      return Promise.resolve(
+        respuesta(listado([reservaDe({ id: 'r1', nombreCliente: 'Ana Torres', estadoSena })])),
+      );
+    });
+
+    pintar('/reservas');
+    await screen.findByText('Ana Torres');
+
+    const fila = screen.getByText('Ana Torres').closest('tr');
+    if (!fila) throw new Error('Se esperaba una fila para Ana Torres');
+
+    await usuario.click(within(fila).getByRole('button', { name: 'Marcar seña pagada' }));
+
+    // Cambio optimista mientras el servidor no respondió.
+    await waitFor(() => expect(within(fila).getByText('Pagada')).toBeInTheDocument());
+
+    // Éxito: la seña queda pagada y la lista se revalida contra el servidor.
+    patchesPendientes[0]?.(
+      new Response(
+        JSON.stringify(reservaDe({ id: 'r1', nombreCliente: 'Ana Torres', estadoSena: 'pagada' })),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    await waitFor(() => expect(pedidosListado).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(within(fila).getByText('Pagada')).toBeInTheDocument());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
