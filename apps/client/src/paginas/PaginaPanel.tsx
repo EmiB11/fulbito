@@ -1,9 +1,9 @@
-import { ESTADOS_RESERVA } from '@fulbito/shared';
-import { useQuery } from '@tanstack/react-query';
+import { ESTADOS_RESERVA, type ListadoReservas, type ReservaPatch } from '@fulbito/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-import { api } from '../api/cliente';
+import { ErrorApiCliente, api } from '../api/cliente';
 import { useCanchas } from '../hooks/useCanchas';
 import estilos from './PaginaPanel.module.css';
 
@@ -18,9 +18,13 @@ const DEBOUNCE_MS = 300;
  *   parámetros es una clave de consulta distinta y la petición se cancela
  *   con `AbortSignal`, así solo se muestra la respuesta de la última.
  * - Estados de carga, error con "Reintentar" y vacío con "Limpiar filtros".
+ * - Acciones por fila con actualización optimista (punto 3): la fila cambia
+ *   al instante; si el servidor falla se revierte y se avisa el motivo.
  */
 export function PaginaPanel() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  const [avisoError, setAvisoError] = useState<string | null>(null);
 
   const fecha = searchParams.get('fecha') ?? '';
   const cancha = searchParams.get('cancha') ?? '';
@@ -96,6 +100,49 @@ export function PaginaPanel() {
     queryFn: ({ signal }) => api.reservas(consulta ? `?${consulta}` : '', signal),
   });
 
+  /**
+   * Actualización optimista (punto 3): la fila cambia al instante; si el
+   * servidor falla, se revierte el caché y aparece un aviso con el motivo.
+   * Al terminar (bien o mal) se revalida la lista contra el servidor.
+   */
+  const actualizar = useMutation({
+    mutationFn: ({ id, cambios }: { id: string; cambios: ReservaPatch }) =>
+      api.actualizarReserva(id, cambios),
+    onMutate: async ({ id, cambios }) => {
+      setAvisoError(null);
+      // Se cancelan las consultas en vuelo para que no sobrescriban el cambio.
+      await queryClient.cancelQueries({ queryKey: ['reservas'] });
+      // Copia de seguridad del listado para poder volver atrás.
+      const anteriores = queryClient.getQueriesData<ListadoReservas>({ queryKey: ['reservas'] });
+      queryClient.setQueriesData<ListadoReservas>({ queryKey: ['reservas'] }, (anterior) =>
+        anterior
+          ? {
+              ...anterior,
+              items: anterior.items.map((reserva) =>
+                reserva.id === id ? { ...reserva, ...cambios } : reserva,
+              ),
+            }
+          : anterior,
+      );
+      return { anteriores };
+    },
+    onError: (error, _variables, contexto) => {
+      // Reversión: vuelven los datos previos a la mutación.
+      contexto?.anteriores.forEach(([clave, datos]) => {
+        if (datos) queryClient.setQueryData(clave, datos);
+      });
+      setAvisoError(
+        error instanceof ErrorApiCliente ? error.message : 'No pudimos actualizar la reserva',
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['reservas'] }),
+  });
+
+  /** Evita dobles clics mientras esa fila se está actualizando. */
+  function ocupada(reservaId: string): boolean {
+    return actualizar.isPending && actualizar.variables?.id === reservaId;
+  }
+
   const hayFiltros = fecha !== '' || cancha !== '' || estado !== '' || q !== '';
   const totalPaginas = listado.data
     ? Math.max(1, Math.ceil(listado.data.total / listado.data.porPagina))
@@ -166,6 +213,12 @@ export function PaginaPanel() {
         )}
       </div>
 
+      {avisoError && (
+        <p className="estado estado-error" role="alert">
+          {avisoError}
+        </p>
+      )}
+
       {listado.isLoading && (
         <p className="estado" role="status">
           Cargando reservas…
@@ -207,6 +260,7 @@ export function PaginaPanel() {
                   <th scope="col">Teléfono</th>
                   <th scope="col">Estado</th>
                   <th scope="col">Seña</th>
+                  <th scope="col">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -238,6 +292,36 @@ export function PaginaPanel() {
                       >
                         {capitalizar(reserva.estadoSena)}
                       </span>
+                    </td>
+                    <td className={estilos.acciones}>
+                      {reserva.estado === 'confirmada' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            actualizar.mutate({
+                              id: reserva.id,
+                              cambios: { estado: 'cancelada' },
+                            })
+                          }
+                          disabled={ocupada(reserva.id)}
+                        >
+                          Cancelar
+                        </button>
+                      )}
+                      {reserva.estado === 'confirmada' && reserva.estadoSena === 'pendiente' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            actualizar.mutate({
+                              id: reserva.id,
+                              cambios: { estadoSena: 'pagada' },
+                            })
+                          }
+                          disabled={ocupada(reserva.id)}
+                        >
+                          Marcar seña pagada
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
