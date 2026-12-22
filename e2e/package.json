@@ -1,0 +1,14 @@
+{
+  "name": "e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pruebas de punta a punta con Playwright y capturas del manual",
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "e2e": "playwright test --project=e2e",
+    "capturas": "playwright test --project=capturas"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}

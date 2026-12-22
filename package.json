@@ -9,12 +9,15 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "e2e"
   ],
   "scripts": {
     "check": "node scripts/verificarProhibidos.mjs && npm run check:ts && npm run lint",
     "check:ts": "npm run check --workspaces --if-present",
     "dev": "concurrently -n server,client -c blue,green \"npm run dev -w @fulbito/server\" \"npm run dev -w @fulbito/client\"",
+    "e2e": "npm run e2e -w e2e",
+    "capturas": "npm run capturas -w e2e",
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write .",
