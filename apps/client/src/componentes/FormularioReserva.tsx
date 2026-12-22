@@ -1,29 +1,33 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  HORARIOS,
-  reservaInputSchema,
-  type Cancha,
-  type Disponibilidad,
-  type ReservaInput,
-} from '@fulbito/shared';
-import { useQuery } from '@tanstack/react-query';
+import { reservaInputSchema, type Cancha, type ReservaInput } from '@fulbito/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 
 import { ErrorApiCliente, api } from '../api/cliente';
 import estilos from './FormularioReserva.module.css';
 
 type Props = {
   canchas: readonly Cancha[];
-  onCreada: () => void;
 };
+
+/** Orden en que se enfoca al fallar el envío (spec 9.2). */
+const ORDEN_CAMPOS: (keyof ReservaInput)[] = [
+  'canchaId',
+  'fecha',
+  'horaInicio',
+  'nombreCliente',
+  'telefono',
+];
 
 /**
  * Formulario de reserva (puntos 1, 2 y 6 del núcleo):
  * valida en el cliente con el MISMO esquema Zod que el servidor y muestra
- * los mismos mensajes; los turnos ocupados salen de la disponibilidad real.
+ * los mismos mensajes; los turnos salen de la disponibilidad real.
  */
-export function FormularioReserva({ canchas, onCreada }: Props) {
+export function FormularioReserva({ canchas }: Props) {
+  const queryClient = useQueryClient();
   const [avisoExito, setAvisoExito] = useState<string | null>(null);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
 
@@ -41,16 +45,17 @@ export function FormularioReserva({ canchas, onCreada }: Props) {
 
   const fecha = watch('fecha');
   const canchaId = watch('canchaId');
+  const listo = fecha !== '' && canchaId !== '';
 
-  // Turnos reales de la cancha en la fecha elegida (se refresca al cambiar).
-  const disponibilidad = useQuery<Disponibilidad>({
+  // Turnos reales de la cancha en la fecha elegida (se piden al cambiar).
+  const disponibilidad = useQuery({
     queryKey: ['disponibilidad', fecha, canchaId],
-    queryFn: () => api.disponibilidad(fecha, canchaId),
-    enabled: fecha !== '' && canchaId !== '',
+    queryFn: ({ signal }) => api.disponibilidad(fecha, canchaId, signal),
+    enabled: listo,
   });
 
-  // Si el turno elegido pasa a estar ocupado, lo limpiamos para que no se
-  // pueda enviar una reserva que el servidor rechazaría con 409.
+  // Si el turno elegido pasa a estar ocupado, se marca el error para que no
+  // se envíe una reserva que el servidor rechazaría con 409.
   const horaElegida = watch('horaInicio');
   useEffect(() => {
     if (!disponibilidad.data || horaElegida === '') return;
@@ -65,12 +70,14 @@ export function FormularioReserva({ canchas, onCreada }: Props) {
     setErrorServidor(null);
     try {
       await api.crearReserva(datos);
+      // Cambió la disponibilidad de esa cancha y fecha: la pedimos de nuevo.
+      void queryClient.invalidateQueries({ queryKey: ['disponibilidad'] });
       setAvisoExito(`¡Reserva confirmada para ${datos.fecha} a las ${datos.horaInicio}!`);
       reset();
-      onCreada();
     } catch (error) {
       if (error instanceof ErrorApiCliente && error.status === 409) {
         setError('horaInicio', { message: error.message });
+        void queryClient.invalidateQueries({ queryKey: ['disponibilidad'] });
         return;
       }
       if (error instanceof ErrorApiCliente && error.errores.length > 0) {
@@ -85,13 +92,26 @@ export function FormularioReserva({ canchas, onCreada }: Props) {
     }
   }
 
+  /** Al fallar la validación, el foco va al primer campo inválido (spec 9.2). */
+  function alFallarEnvio(errores: FieldErrors<ReservaInput>): void {
+    const primero = ORDEN_CAMPOS.find((campo) => errores[campo]);
+    if (!primero) return;
+    if (primero === 'horaInicio') {
+      document.querySelector<HTMLInputElement>('input[name="horaInicio"]')?.focus();
+      return;
+    }
+    document.getElementById(primero)?.focus();
+  }
+
   const hoy = new Date().toISOString().slice(0, 10);
-  const turnos = disponibilidad.data?.horarios ?? HORARIOS.map((hora) => ({ hora, libre: true }));
+  const turnos = disponibilidad.data?.horarios ?? [];
+  const sinHorarios =
+    listo && disponibilidad.data !== undefined && turnos.every((turno) => !turno.libre);
 
   return (
     <form
       className={estilos.formulario}
-      onSubmit={handleSubmit(enviar)}
+      onSubmit={handleSubmit(enviar, alFallarEnvio)}
       noValidate
       aria-labelledby="titulo-formulario"
     >
@@ -99,7 +119,7 @@ export function FormularioReserva({ canchas, onCreada }: Props) {
 
       {avisoExito && (
         <p className={estilos.exito} role="status">
-          {avisoExito}
+          {avisoExito} <Link to="/reservas">Ver en el panel</Link>
         </p>
       )}
       {errorServidor && (
@@ -110,7 +130,12 @@ export function FormularioReserva({ canchas, onCreada }: Props) {
 
       <div className={estilos.campo}>
         <label htmlFor="cancha">Cancha</label>
-        <select id="cancha" aria-invalid={!!errors.canchaId} {...register('canchaId')}>
+        <select
+          id="cancha"
+          aria-invalid={!!errors.canchaId}
+          aria-describedby={errors.canchaId ? 'error-canchaId' : undefined}
+          {...register('canchaId')}
+        >
           <option value="">Elegí una cancha…</option>
           {canchas.map((cancha) => (
             <option key={cancha.id} value={cancha.id}>
@@ -119,7 +144,7 @@ export function FormularioReserva({ canchas, onCreada }: Props) {
           ))}
         </select>
         {errors.canchaId && (
-          <p className={estilos.error} role="alert">
+          <p id="error-canchaId" className={estilos.error} role="alert">
             {errors.canchaId.message}
           </p>
         )}
@@ -132,10 +157,11 @@ export function FormularioReserva({ canchas, onCreada }: Props) {
           id="fecha"
           min={hoy}
           aria-invalid={!!errors.fecha}
+          aria-describedby={errors.fecha ? 'error-fecha' : undefined}
           {...register('fecha')}
         />
         {errors.fecha && (
-          <p className={estilos.error} role="alert">
+          <p id="error-fecha" className={estilos.error} role="alert">
             {errors.fecha.message}
           </p>
         )}
@@ -143,34 +169,42 @@ export function FormularioReserva({ canchas, onCreada }: Props) {
 
       <fieldset className={estilos.turnos}>
         <legend>Horario</legend>
-        {disponibilidad.isLoading && <p aria-live="polite">Cargando horarios…</p>}
-        {disponibilidad.isError && (
-          <p className={estilos.error} role="alert">
-            No pudimos cargar los horarios. Probá de nuevo.
-          </p>
+        {!listo && <p className={estilos.pista}>Elegí cancha y fecha para ver los horarios.</p>}
+        {listo && disponibilidad.isLoading && <p role="status">Cargando horarios…</p>}
+        {listo && disponibilidad.isError && (
+          <div role="alert">
+            <p className={estilos.error}>No pudimos cargar los horarios.</p>
+            <button type="button" onClick={() => void disponibilidad.refetch()}>
+              Reintentar
+            </button>
+          </div>
         )}
-        <div className={estilos.grillaTurnos}>
-          {turnos.map((turno) => (
-            <label
-              key={turno.hora}
-              className={`${estilos.turno} ${turno.libre ? '' : estilos.turnoOcupado}`}
-            >
-              <input
-                type="radio"
-                value={turno.hora}
-                disabled={!turno.libre}
-                aria-invalid={!!errors.horaInicio}
-                {...register('horaInicio')}
-              />
-              <span>
-                {turno.hora}
-                {!turno.libre && <small> (ocupado)</small>}
-              </span>
-            </label>
-          ))}
-        </div>
+        {sinHorarios && <p role="status">No hay horarios libres para esa fecha</p>}
+        {listo && disponibilidad.data && !sinHorarios && (
+          <div className={estilos.grillaTurnos}>
+            {turnos.map((turno) => (
+              <label
+                key={turno.hora}
+                className={`${estilos.turno} ${turno.libre ? '' : estilos.turnoOcupado}`}
+              >
+                <input
+                  type="radio"
+                  value={turno.hora}
+                  disabled={!turno.libre}
+                  aria-invalid={!!errors.horaInicio}
+                  aria-describedby={errors.horaInicio ? 'error-horaInicio' : undefined}
+                  {...register('horaInicio')}
+                />
+                <span>
+                  {turno.hora}
+                  {!turno.libre && <small> (ocupado)</small>}
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
         {errors.horaInicio && (
-          <p className={estilos.error} role="alert">
+          <p id="error-horaInicio" className={estilos.error} role="alert">
             {errors.horaInicio.message}
           </p>
         )}
@@ -183,10 +217,11 @@ export function FormularioReserva({ canchas, onCreada }: Props) {
           id="nombreCliente"
           autoComplete="name"
           aria-invalid={!!errors.nombreCliente}
+          aria-describedby={errors.nombreCliente ? 'error-nombreCliente' : undefined}
           {...register('nombreCliente')}
         />
         {errors.nombreCliente && (
-          <p className={estilos.error} role="alert">
+          <p id="error-nombreCliente" className={estilos.error} role="alert">
             {errors.nombreCliente.message}
           </p>
         )}
@@ -200,10 +235,11 @@ export function FormularioReserva({ canchas, onCreada }: Props) {
           inputMode="numeric"
           autoComplete="tel"
           aria-invalid={!!errors.telefono}
+          aria-describedby={errors.telefono ? 'error-telefono' : undefined}
           {...register('telefono')}
         />
         {errors.telefono && (
-          <p className={estilos.error} role="alert">
+          <p id="error-telefono" className={estilos.error} role="alert">
             {errors.telefono.message}
           </p>
         )}

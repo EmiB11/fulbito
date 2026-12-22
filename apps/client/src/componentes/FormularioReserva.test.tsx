@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FormularioReserva } from '../componentes/FormularioReserva';
+import { FormularioReserva } from './FormularioReserva';
 
 const canchas = [
   {
@@ -15,15 +16,15 @@ const canchas = [
   },
 ];
 
-function pintar(): { onCreada: () => void } {
-  const onCreada = vi.fn();
+function pintar(): void {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={cliente}>
-      <FormularioReserva canchas={canchas} onCreada={onCreada} />
-    </QueryClientProvider>,
+    <MemoryRouter initialEntries={['/reservas/nueva']}>
+      <QueryClientProvider client={cliente}>
+        <FormularioReserva canchas={canchas} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
-  return { onCreada };
 }
 
 function responderDisponibilidad(): void {
@@ -69,7 +70,7 @@ describe('FormularioReserva — validación con el esquema compartido (punto 2)'
     pintar();
     await elegirFechaYCancha(usuario);
 
-    await usuario.click(screen.getByRole('radio', { name: /16:00/ }));
+    await usuario.click(await screen.findByRole('radio', { name: /16:00/ }));
     await usuario.type(screen.getByLabelText('Nombre y apellido'), 'Ana Torres');
     await usuario.type(screen.getByLabelText('Teléfono'), 'abc');
     await usuario.click(screen.getByRole('button', { name: /reservar/i }));
@@ -97,6 +98,17 @@ describe('FormularioReserva — validación con el esquema compartido (punto 2)'
     expect(await screen.findByText('Elegí una cancha')).toBeInTheDocument();
   });
 
+  it('enlaza el error al campo con aria-describedby y aria-invalid (spec 9.2)', async () => {
+    const usuario = userEvent.setup();
+    pintar();
+    await usuario.click(screen.getByRole('button', { name: /reservar/i }));
+
+    const campo = await screen.findByLabelText('Nombre y apellido');
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    expect(campo).toHaveAttribute('aria-describedby', 'error-nombreCliente');
+    expect(document.getElementById('error-nombreCliente')).toBeInTheDocument();
+  });
+
   it('no envía nada al servidor si la validación falla', async () => {
     const usuario = userEvent.setup();
     pintar();
@@ -105,9 +117,23 @@ describe('FormularioReserva — validación con el esquema compartido (punto 2)'
     await screen.findByText('Elegí una cancha');
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it('al fallar el envío, el foco va al primer campo inválido (spec 9.2)', async () => {
+    const usuario = userEvent.setup();
+    pintar();
+    await usuario.click(screen.getByRole('button', { name: /reservar/i }));
+
+    const cancha = await screen.findByRole('combobox', { name: /cancha/i });
+    await waitFor(() => expect(cancha).toHaveFocus());
+  });
 });
 
 describe('FormularioReserva — turnos', () => {
+  it('muestra un aviso hasta elegir cancha y fecha', () => {
+    pintar();
+    expect(screen.getByText(/elegí cancha y fecha para ver los horarios/i)).toBeInTheDocument();
+  });
+
   it('muestra los turnos ocupados deshabilitados', async () => {
     const usuario = userEvent.setup();
     pintar();
@@ -118,9 +144,9 @@ describe('FormularioReserva — turnos', () => {
     expect(screen.getByRole('radio', { name: /16:00/ })).toBeEnabled();
   });
 
-  it('crea la reserva y avisa con role=status', async () => {
+  it('crea la reserva, avisa con role=status y enlaza al panel', async () => {
     const usuario = userEvent.setup();
-    const { onCreada } = pintar();
+    pintar();
     await elegirFechaYCancha(usuario);
 
     await usuario.click(await screen.findByRole('radio', { name: /16:00/ }));
@@ -128,7 +154,10 @@ describe('FormularioReserva — turnos', () => {
     await usuario.type(screen.getByLabelText('Teléfono'), '1122334455');
     await usuario.click(screen.getByRole('button', { name: /reservar/i }));
 
-    await waitFor(() => expect(onCreada).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole('status')).toHaveTextContent('¡Reserva confirmada');
+    expect(screen.getByRole('link', { name: /ver en el panel/i })).toHaveAttribute(
+      'href',
+      '/reservas',
+    );
   });
 });
