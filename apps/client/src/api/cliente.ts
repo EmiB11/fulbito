@@ -38,7 +38,12 @@ async function pedir<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
       headers: { 'Content-Type': 'application/json' },
       ...opciones,
     });
-  } catch {
+  } catch (error) {
+    // Si la petición se canceló (AbortSignal), se propaga tal cual para que
+    // TanStack Query la ignore: solo importa la última respuesta.
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw error;
+    }
     throw new ErrorApiCliente(0, 'SIN_CONEXION', [], 'No pudimos conectar con el servidor');
   }
 
@@ -64,10 +69,11 @@ async function pedir<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
 export const api = {
   canchas: () => pedir<Cancha[]>('/api/canchas'),
 
-  disponibilidad: (fecha: string, canchaId: string) =>
-    pedir<Disponibilidad>(`/api/disponibilidad?fecha=${fecha}&canchaId=${canchaId}`),
+  disponibilidad: (fecha: string, canchaId: string, signal?: AbortSignal) =>
+    pedir<Disponibilidad>(`/api/disponibilidad?fecha=${fecha}&canchaId=${canchaId}`, { signal }),
 
-  reservas: (consulta: string) => pedir<ListadoReservas>(`/api/reservas${consulta}`),
+  reservas: (consulta: string, signal?: AbortSignal) =>
+    pedir<ListadoReservas>(`/api/reservas${consulta}`, { signal }),
 
   crearReserva: (datos: ReservaInput) =>
     pedir<Reserva>('/api/reservas', { method: 'POST', body: JSON.stringify(datos) }),
