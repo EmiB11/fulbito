@@ -97,6 +97,23 @@ textarea {
   margin: 0.25rem 0 0;
 }
 
+.cabecera nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-top: 0.5rem;
+}
+
+.cabecera nav a {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.cabecera nav a.enlace-activo {
+  text-decoration: underline;
+  text-underline-offset: 0.35rem;
+}
+
 .contenido {
   display: flex;
   flex-wrap: wrap;
