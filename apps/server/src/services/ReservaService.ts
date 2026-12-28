@@ -19,31 +19,33 @@ import type { ReservaRepository } from '../repository/ReservaRepository';
  *
  * Recibe datos ya validados por el esquema compartido (el middleware de la
  * API se encarga de eso) y lanza `ErrorApi` cuando algo no se puede hacer.
+ * El acceso a los datos es asíncrono: por debajo puede estar PostgreSQL o
+ * el repositorio en memoria.
  */
 export class ReservaService {
-  constructor(
-    private readonly repositorio: ReservaRepository,
-    private readonly canchas: readonly Cancha[],
-  ) {}
+  constructor(private readonly repositorio: ReservaRepository) {}
 
   /** Canchas activas del catálogo. */
-  listarCanchas(): Cancha[] {
-    return this.canchas.filter((cancha) => cancha.activa);
+  async listarCanchas(): Promise<Cancha[]> {
+    const canchas = await this.repositorio.canchas();
+    return canchas.filter((cancha) => cancha.activa);
   }
 
   /** Turnos libres y ocupados de una cancha en una fecha dada. */
-  obtenerDisponibilidad(fecha: string, canchaId: string): Disponibilidad {
-    const cancha = this.buscarCancha(canchaId);
-    const horarios = HORARIOS.map((hora) => ({
-      hora,
-      libre: !this.repositorio.hayConfirmada(canchaId, fecha, hora),
-    }));
+  async obtenerDisponibilidad(fecha: string, canchaId: string): Promise<Disponibilidad> {
+    const cancha = await this.buscarCancha(canchaId);
+    const horarios = await Promise.all(
+      HORARIOS.map(async (hora) => ({
+        hora,
+        libre: !(await this.repositorio.hayConfirmada(cancha.id, fecha, hora)),
+      })),
+    );
     return { fecha, canchaId: cancha.id, horarios };
   }
 
   /** Listado filtrado, buscado y paginado para el panel. */
-  listarReservas(filtros: ListadoReservasQuery): ListadoReservas {
-    let reservas = this.repositorio.todas();
+  async listarReservas(filtros: ListadoReservasQuery): Promise<ListadoReservas> {
+    let reservas = await this.repositorio.todas();
 
     if (filtros.fecha !== undefined) {
       reservas = reservas.filter((reserva) => reserva.fecha === filtros.fecha);
@@ -71,12 +73,12 @@ export class ReservaService {
   }
 
   /** Crea una reserva confirmada con la seña pendiente. */
-  crearReserva(datos: ReservaInput): Reserva {
-    const cancha = this.buscarCancha(datos.canchaId);
+  async crearReserva(datos: ReservaInput): Promise<Reserva> {
+    const cancha = await this.buscarCancha(datos.canchaId);
 
     // Regla: no pueden existir dos reservas confirmadas para el mismo turno.
     // Una reserva cancelada libera el turno (por eso se filtra por estado).
-    if (this.repositorio.hayConfirmada(cancha.id, datos.fecha, datos.horaInicio)) {
+    if (await this.repositorio.hayConfirmada(cancha.id, datos.fecha, datos.horaInicio)) {
       throw new ErrorApi(409, 'TURNO_OCUPADO', 'Ese horario ya está reservado');
     }
 
@@ -92,13 +94,13 @@ export class ReservaService {
       creadaEn: new Date().toISOString(),
     };
 
-    this.repositorio.agregar(reserva);
+    await this.repositorio.agregar(reserva);
     return reserva;
   }
 
   /** Actualiza el estado y/o la seña de una reserva existente. */
-  actualizarReserva(id: string, cambios: ReservaPatch): Reserva {
-    const reserva = this.repositorio.porId(id);
+  async actualizarReserva(id: string, cambios: ReservaPatch): Promise<Reserva> {
+    const reserva = await this.repositorio.porId(id);
     if (!reserva) {
       throw new ErrorApi(404, 'RESERVA_NO_ENCONTRADA', 'No encontramos esa reserva');
     }
@@ -109,12 +111,13 @@ export class ReservaService {
       estadoSena: cambios.estadoSena ?? reserva.estadoSena,
     };
 
-    this.repositorio.reemplazar(actualizada);
+    await this.repositorio.reemplazar(actualizada);
     return actualizada;
   }
 
-  private buscarCancha(canchaId: string): Cancha {
-    const cancha = this.canchas.find((posible) => posible.id === canchaId && posible.activa);
+  private async buscarCancha(canchaId: string): Promise<Cancha> {
+    const canchas = await this.repositorio.canchas();
+    const cancha = canchas.find((posible) => posible.id === canchaId && posible.activa);
     if (!cancha) {
       throw new ErrorApi(404, 'CANCHA_NO_ENCONTRADA', 'No encontramos esa cancha');
     }

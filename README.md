@@ -161,11 +161,13 @@ mismo cambio se guarda sin problemas.
 > inventa el contenido: hay que declarar herramientas usadas, para qué, y al
 > menos un ejemplo real de algo que la IA propuso y la persona corrigió.
 
-- **Herramientas usadas:** _[por completar]_
-- **Para qué se usaron:** _[por completar]_
+- **Herramientas usadas:**  agente de IA (OpenCode) con acceso al repositorio, para leer código fuente y tests, escribir, editar y ejecutar comandos.
+- **Para qué se usaron:**  redactar README.md y MANUAL.md a partir del código real, reordenar y regenerar las capturas, y ejecutar la verificación completa.
 - **Ejemplo real de algo que propuso la IA y yo corregí o descarté:**
-  _[por completar]_
+ la IA propuso el borrador completo de ambos documentos con la tabla de los 8 puntos.
+ yo elegí el nombre Fulbito para el producto (antes de este fase el proyecto no tenía nombre), elegí mantener la sección "Uso de IA" como plantilla vacía para completar a mano, y fijó el orden de los flujos del manual (cancelar antes de marcar la seña), lo que obligó a reordenar y regenerar las capturas. Sin esa corrección, el README habría nombrado al producto de otra forma y el manual habría documentado un orden distinto al del spec.
 
+ 
 > Pista: cada fase del proyecto (0 a 7) terminó con una nota "Uso de IA" en el
 > historial de la conversación, con lo que la IA propuso y lo que quedó a
 > criterio de la persona. Copiá acá el ejemplo que hayas corregido vos.

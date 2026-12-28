@@ -7,9 +7,9 @@ import type { ReservaService } from '../services/ReservaService';
 export function crearDisponibilidadController(servicio: ReservaService) {
   return {
     /** `GET /api/disponibilidad` → turnos libres y ocupados de la cancha. */
-    obtener(_req: Request, res: Response): void {
+    async obtener(_req: Request, res: Response): Promise<void> {
       const { fecha, canchaId } = datosValidados<DisponibilidadQuery>(res);
-      res.json(servicio.obtenerDisponibilidad(fecha, canchaId));
+      res.json(await servicio.obtenerDisponibilidad(fecha, canchaId));
     },
   };
 }

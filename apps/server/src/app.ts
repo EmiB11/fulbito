@@ -4,7 +4,7 @@ import { leerLatenciaMs, leerSimularFallo } from './config';
 import { manejarErrores } from './middlewares/errores';
 import { latencia } from './middlewares/latencia';
 import { ReservaRepositoryEnMemoria } from './repository/ReservaRepositoryEnMemoria';
-import { CANCHAS, generarReservasSemilla } from './repository/semillas';
+import { generarReservasSemilla } from './repository/semillas';
 import { crearRutas } from './routes';
 import { ReservaService } from './services/ReservaService';
 
@@ -27,7 +27,7 @@ export function crearApp(configuracion: ConfiguracionApp = {}): express.Express 
   const simularFallo = configuracion.simularFallo ?? leerSimularFallo();
 
   const repositorio = new ReservaRepositoryEnMemoria(generarReservasSemilla());
-  const servicio = new ReservaService(repositorio, CANCHAS);
+  const servicio = new ReservaService(repositorio);
 
   const app = express();
   app.use(express.json());

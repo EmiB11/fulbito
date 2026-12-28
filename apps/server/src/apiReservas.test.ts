@@ -16,7 +16,7 @@ describe('POST /api/reservas — validación compartida (punto 2)', () => {
   it('responde 400 con exactamente el mismo mensaje que define el esquema', async () => {
     const datosInvalidos = { ...reservaValida, telefono: 'abc' };
 
-    const respuesta = await request(crearApp()).post('/api/reservas').send(datosInvalidos);
+    const respuesta = await request(await crearApp()).post('/api/reservas').send(datosInvalidos);
 
     expect(respuesta.status).toBe(400);
     expect(respuesta.body.codigo).toBe('VALIDACION');
@@ -34,7 +34,7 @@ describe('POST /api/reservas — validación compartida (punto 2)', () => {
   });
 
   it('rechaza una fecha pasada con el mensaje del esquema', async () => {
-    const respuesta = await request(crearApp())
+    const respuesta = await request(await crearApp())
       .post('/api/reservas')
       .send({ ...reservaValida, fecha: '2020-01-01' });
 
@@ -45,7 +45,7 @@ describe('POST /api/reservas — validación compartida (punto 2)', () => {
   });
 
   it('rechaza una cancha vacía con el mensaje del esquema', async () => {
-    const respuesta = await request(crearApp())
+    const respuesta = await request(await crearApp())
       .post('/api/reservas')
       .send({ ...reservaValida, canchaId: '' });
 
@@ -54,7 +54,7 @@ describe('POST /api/reservas — validación compartida (punto 2)', () => {
   });
 
   it('rechaza una cancha inexistente con error 404', async () => {
-    const respuesta = await request(crearApp())
+    const respuesta = await request(await crearApp())
       .post('/api/reservas')
       .send({ ...reservaValida, canchaId: 'cancha-x' });
 
@@ -63,7 +63,7 @@ describe('POST /api/reservas — validación compartida (punto 2)', () => {
   });
 
   it('crea la reserva con estado confirmada y seña pendiente', async () => {
-    const respuesta = await request(crearApp()).post('/api/reservas').send(reservaValida);
+    const respuesta = await request(await crearApp()).post('/api/reservas').send(reservaValida);
 
     expect(respuesta.status).toBe(201);
     expect(respuesta.body.id).toBeTruthy();
@@ -75,7 +75,7 @@ describe('POST /api/reservas — validación compartida (punto 2)', () => {
 
 describe('POST /api/reservas — turno ocupado (409)', () => {
   it('responde 409 TURNO_OCUPADO si ya hay una reserva confirmada en ese turno', async () => {
-    const app = crearApp();
+    const app = await crearApp();
     await request(app).post('/api/reservas').send(reservaValida).expect(201);
 
     const respuesta = await request(app).post('/api/reservas').send(reservaValida);
@@ -86,7 +86,7 @@ describe('POST /api/reservas — turno ocupado (409)', () => {
   });
 
   it('cancelar una reserva libera su turno', async () => {
-    const app = crearApp();
+    const app = await crearApp();
     const creada = await request(app).post('/api/reservas').send(reservaValida);
     expect(creada.status).toBe(201);
 
@@ -102,7 +102,7 @@ describe('POST /api/reservas — turno ocupado (409)', () => {
 
 describe('PATCH /api/reservas/:id', () => {
   it('actualiza el estado y la seña de una reserva', async () => {
-    const app = crearApp();
+    const app = await crearApp();
     const creada = await request(app).post('/api/reservas').send(reservaValida);
 
     const pagada = await request(app)
@@ -115,7 +115,7 @@ describe('PATCH /api/reservas/:id', () => {
   });
 
   it('responde 404 RESERVA_NO_ENCONTRADA si el id no existe', async () => {
-    const respuesta = await request(crearApp())
+    const respuesta = await request(await crearApp())
       .patch('/api/reservas/no-existe')
       .send({ estado: 'cancelada' });
 
@@ -124,7 +124,7 @@ describe('PATCH /api/reservas/:id', () => {
   });
 
   it('responde 400 si el cuerpo no trae ningún campo', async () => {
-    const respuesta = await request(crearApp()).patch('/api/reservas/cualquiera').send({});
+    const respuesta = await request(await crearApp()).patch('/api/reservas/cualquiera').send({});
 
     expect(respuesta.status).toBe(400);
     expect(respuesta.body.errores).toEqual([
@@ -133,7 +133,7 @@ describe('PATCH /api/reservas/:id', () => {
   });
 
   it('responde 400 si el estado no existe', async () => {
-    const respuesta = await request(crearApp())
+    const respuesta = await request(await crearApp())
       .patch('/api/reservas/cualquiera')
       .send({ estado: 'borrada' });
 
@@ -142,7 +142,7 @@ describe('PATCH /api/reservas/:id', () => {
   });
 
   it('con SIMULAR_FALLO=true responde 500 y no guarda el cambio (punto 3)', async () => {
-    const app = crearApp({ simularFallo: true });
+    const app = await crearApp({ simularFallo: true });
     const creada = await request(app).post('/api/reservas').send(reservaValida);
     expect(creada.status).toBe(201);
 
@@ -161,7 +161,7 @@ describe('PATCH /api/reservas/:id', () => {
 
 describe('GET /api/reservas — filtros, búsqueda y paginación (puntos 4 y 5)', () => {
   it('devuelve la primera página de 10 con el total completo', async () => {
-    const respuesta = await request(crearApp()).get('/api/reservas');
+    const respuesta = await request(await crearApp()).get('/api/reservas');
 
     expect(respuesta.status).toBe(200);
     expect(respuesta.body.total).toBe(40);
@@ -171,7 +171,7 @@ describe('GET /api/reservas — filtros, búsqueda y paginación (puntos 4 y 5)'
   });
 
   it('pagina sin repetir registros entre páginas', async () => {
-    const app = crearApp();
+    const app = await crearApp();
     const primera = await request(app).get('/api/reservas?pagina=1');
     const segunda = await request(app).get('/api/reservas?pagina=2');
 
@@ -184,7 +184,7 @@ describe('GET /api/reservas — filtros, búsqueda y paginación (puntos 4 y 5)'
   });
 
   it('filtra por fecha, cancha y estado', async () => {
-    const app = crearApp();
+    const app = await crearApp();
 
     const porFecha = await request(app).get(`/api/reservas?fecha=${fechaDeHoy()}`);
     expect(porFecha.body.total).toBe(5);
@@ -203,7 +203,7 @@ describe('GET /api/reservas — filtros, búsqueda y paginación (puntos 4 y 5)'
   });
 
   it('busca por nombre del cliente sin distinguir mayúsculas', async () => {
-    const app = crearApp();
+    const app = await crearApp();
 
     const mayusculas = await request(app).get('/api/reservas?q=ANA');
     const minusculas = await request(app).get('/api/reservas?q=ana');
@@ -221,7 +221,7 @@ describe('GET /api/reservas — filtros, búsqueda y paginación (puntos 4 y 5)'
   });
 
   it('responde 400 si un parámetro de consulta no es válido', async () => {
-    const respuesta = await request(crearApp()).get('/api/reservas?pagina=abc');
+    const respuesta = await request(await crearApp()).get('/api/reservas?pagina=abc');
 
     expect(respuesta.status).toBe(400);
     expect(respuesta.body.codigo).toBe('VALIDACION');

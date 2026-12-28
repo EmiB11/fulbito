@@ -13,19 +13,19 @@ export type OpcionesReservas = {
 export function crearReservasController(servicio: ReservaService, opciones: OpcionesReservas) {
   return {
     /** `GET /api/reservas` → listado filtrado, buscado y paginado. */
-    listar(_req: Request, res: Response): void {
+    async listar(_req: Request, res: Response): Promise<void> {
       const filtros = datosValidados<ListadoReservasQuery>(res);
-      res.json(servicio.listarReservas(filtros));
+      res.json(await servicio.listarReservas(filtros));
     },
 
     /** `POST /api/reservas` → crea una reserva (201). */
-    crear(_req: Request, res: Response): void {
+    async crear(_req: Request, res: Response): Promise<void> {
       const datos = datosValidados<ReservaInput>(res);
-      res.status(201).json(servicio.crearReserva(datos));
+      res.status(201).json(await servicio.crearReserva(datos));
     },
 
     /** `PATCH /api/reservas/:id` → actualiza estado y/o seña. */
-    actualizar(req: Request, res: Response, next: NextFunction): void {
+    async actualizar(req: Request, res: Response, next: NextFunction): Promise<void> {
       // Forma documentada de provocar el fallo del punto 3 del núcleo:
       // SIMULAR_FALLO=true hace que cualquier PATCH falle a propósito.
       if (opciones.simularFallo) {
@@ -37,7 +37,7 @@ export function crearReservasController(servicio: ReservaService, opciones: Opci
       // el servicio responde 404 RESERVA_NO_ENCONTRADA con id vacío.
       const id = typeof req.params.id === 'string' ? req.params.id : '';
       const cambios = datosValidados<ReservaPatch>(res);
-      res.json(servicio.actualizarReserva(id, cambios));
+      res.json(await servicio.actualizarReserva(id, cambios));
     },
   };
 }

@@ -15,7 +15,7 @@ const reservaValida = {
 
 describe('GET /api/canchas', () => {
   it('devuelve las tres canchas activas', async () => {
-    const respuesta = await request(crearApp()).get('/api/canchas');
+    const respuesta = await request(await crearApp()).get('/api/canchas');
     expect(respuesta.status).toBe(200);
     expect(respuesta.body).toHaveLength(3);
     expect(respuesta.body[0]).toEqual({
@@ -31,7 +31,7 @@ describe('GET /api/canchas', () => {
 describe('GET /api/disponibilidad', () => {
   it('devuelve los ocho turnos con su estado real de ocupación', async () => {
     const fecha = fechaDeHoy();
-    const respuesta = await request(crearApp()).get(
+    const respuesta = await request(await crearApp()).get(
       `/api/disponibilidad?fecha=${fecha}&canchaId=cancha-1`,
     );
 
@@ -57,7 +57,7 @@ describe('GET /api/disponibilidad', () => {
   });
 
   it('marca como ocupado el turno recién reservado', async () => {
-    const app = crearApp();
+    const app = await crearApp();
     const fecha = fechaDeHoy();
 
     const creada = await request(app)
@@ -75,7 +75,7 @@ describe('GET /api/disponibilidad', () => {
   });
 
   it('responde 404 si la cancha no existe', async () => {
-    const respuesta = await request(crearApp()).get(
+    const respuesta = await request(await crearApp()).get(
       `/api/disponibilidad?fecha=${fechaDeHoy()}&canchaId=no-existe`,
     );
     expect(respuesta.status).toBe(404);
@@ -83,7 +83,7 @@ describe('GET /api/disponibilidad', () => {
   });
 
   it('responde 400 con el mensaje del esquema si la fecha tiene mal formato', async () => {
-    const respuesta = await request(crearApp()).get(
+    const respuesta = await request(await crearApp()).get(
       '/api/disponibilidad?fecha=ayer&canchaId=cancha-1',
     );
     expect(respuesta.status).toBe(400);
@@ -94,7 +94,7 @@ describe('GET /api/disponibilidad', () => {
   });
 
   it('responde 400 con el mensaje del esquema si falta la cancha', async () => {
-    const respuesta = await request(crearApp()).get('/api/disponibilidad?fecha=2030-06-10');
+    const respuesta = await request(await crearApp()).get('/api/disponibilidad?fecha=2030-06-10');
     expect(respuesta.status).toBe(400);
     expect(respuesta.body.errores).toEqual([{ campo: 'canchaId', mensaje: 'Elegí una cancha' }]);
   });
@@ -102,13 +102,13 @@ describe('GET /api/disponibilidad', () => {
 
 describe('respuestas fuera de lo esperado', () => {
   it('responde 404 ante una ruta de API inexistente', async () => {
-    const respuesta = await request(crearApp()).get('/api/alguna-cosa');
+    const respuesta = await request(await crearApp()).get('/api/alguna-cosa');
     expect(respuesta.status).toBe(404);
     expect(respuesta.body.codigo).toBe('RUTA_NO_ENCONTRADA');
   });
 
   it('respeta la latencia artificial configurada', async () => {
-    const app = crearApp({ latenciaMs: 80 });
+    const app = await crearApp({ latenciaMs: 80 });
     const inicio = Date.now();
     await request(app).get('/api/canchas');
     expect(Date.now() - inicio).toBeGreaterThanOrEqual(70);

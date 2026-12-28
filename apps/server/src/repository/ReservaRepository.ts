@@ -1,25 +1,29 @@
-import type { Reserva } from '@fulbito/shared';
+import type { Cancha, Reserva } from '@fulbito/shared';
 
 /**
- * Interfaz del almacenamiento de reservas.
+ * Interfaz del almacenamiento de datos (catálogo de canchas y reservas).
  *
- * La implementación en memoria permite levantar el proyecto sin base de datos.
- * Cambiarla por PostgreSQL más adelante no debería tocar al servicio ni a los
- * controladores: solo se reemplaza esta implementación por otra igual.
+ * El contrato es asíncrono porque la implementación principal usa
+ * PostgreSQL. La implementación en memoria permite levantar el proyecto y
+ * correr los tests sin base de datos: ambas cumplen este mismo contrato,
+ * así que cambiar de una a otra no toca al servicio ni a los controladores.
  */
 export interface ReservaRepository {
+  /** Devuelve el catálogo de canchas. */
+  canchas(): Promise<Cancha[]>;
+
   /** Devuelve todas las reservas. */
-  todas(): Reserva[];
+  todas(): Promise<Reserva[]>;
 
   /** Devuelve la reserva con ese id, o `undefined` si no existe. */
-  porId(id: string): Reserva | undefined;
+  porId(id: string): Promise<Reserva | undefined>;
 
   /** Agrega una reserva nueva. */
-  agregar(reserva: Reserva): void;
+  agregar(reserva: Reserva): Promise<void>;
 
   /** Reemplaza la reserva existente con el mismo id. */
-  reemplazar(reserva: Reserva): void;
+  reemplazar(reserva: Reserva): Promise<void>;
 
-  /** Indica si ya hay una reserva confirmada para ese cancha, fecha y hora. */
-  hayConfirmada(canchaId: string, fecha: string, horaInicio: string): boolean;
+  /** Indica si ya hay una reserva confirmada para esa cancha, fecha y hora. */
+  hayConfirmada(canchaId: string, fecha: string, horaInicio: string): Promise<boolean>;
 }
