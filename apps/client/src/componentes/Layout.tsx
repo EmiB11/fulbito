@@ -25,6 +25,12 @@ export function Layout() {
           >
             Reservas
           </NavLink>
+          <NavLink
+            to="/asistente"
+            className={({ isActive }) => (isActive ? 'enlace-activo' : undefined)}
+          >
+            Asistente
+          </NavLink>
         </nav>
       </header>
       <main id="contenido" className="contenido">

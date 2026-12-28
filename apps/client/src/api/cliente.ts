@@ -1,4 +1,6 @@
 import type {
+  AsistenteMensaje,
+  AsistenteRespuesta,
   Cancha,
   Disponibilidad,
   ListadoReservas,
@@ -80,4 +82,10 @@ export const api = {
 
   actualizarReserva: (id: string, cambios: ReservaPatch) =>
     pedir<Reserva>(`/api/reservas/${id}`, { method: 'PATCH', body: JSON.stringify(cambios) }),
+
+  asistenteMensaje: (datos: AsistenteMensaje) =>
+    pedir<AsistenteRespuesta>('/api/asistente/mensaje', {
+      method: 'POST',
+      body: JSON.stringify(datos),
+    }),
 };
