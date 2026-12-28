@@ -61,6 +61,7 @@ Se definen en un archivo `.env` (hay un `.env.example` de referencia):
 | `LATENCIA_MS`   | Retraso artificial en las respuestas, para ver los estados de carga                                                        |
 | `SIMULAR_FALLO` | Si es `true`, cualquier `PATCH` responde 500. **Es la forma documentada de provocar el fallo del punto 3** (ver sección 5) |
 | `DATABASE_URL`  | URL de PostgreSQL. **Sin esta variable la app guarda los datos en memoria** (se pierden al reiniciar)                      |
+| `LLM_API_KEY`   | Clave opcional del LLM del asistente. **Sin ella se usan reglas locales**, sin API externa                                 |
 
 ---
 
@@ -96,8 +97,14 @@ servidor rechazan exactamente los mismos datos con los mismos mensajes.
   mensajes.
 - **Persistencia en PostgreSQL** (canchas y reservas) detrás de una interfaz,
   con respaldo en memoria si no hay base configurada.
+- **Asistente por chat** (fase 8): pantalla `/asistente` estilo WhatsApp con
+  `POST /api/asistente/mensaje` (`{ sesionId, mensaje }`), un `Interprete`
+  detrás de una interfaz (reglas por defecto, sin API externa; LLM opcional
+  con `LLM_API_KEY`) que extrae `{ fecha, horaInicio, tipoCancha }` del texto
+  libre, estados de carga/error/vacío también en el chat y reserva creada por
+  el mismo servicio que el formulario.
 - Prueba de punta a punta con Playwright, incluida una reserva hecha **solo con
-  el teclado**.
+  el teclado** y otra **conversando con el asistente**.
 - README (este archivo) y MANUAL.md con capturas reales generadas por script.
 
 ### Queda para después
@@ -108,8 +115,6 @@ servidor rechazan exactamente los mismos datos con los mismos mensajes.
 - Varios complejos, usuarios y roles, login.
 - Estadísticas de ocupación e ingresos.
 - Torneos y otros deportes.
-- Asistente de IA por chat (fase 8 de la especificación, opcional: no está
-  incluida en esta entrega).
 
 ---
 
@@ -149,9 +154,14 @@ servidor rechazan exactamente los mismos datos con los mismos mensajes.
   juntos con un solo comando (punto 8).
 - **Playwright con `webServer`:** `npm run e2e` levanta servidor y cliente
   solo, corre las pruebas y los apaga.
-- **La IA no decide la disponibilidad:** el asistente (fase 8, opcional) solo
-  interpreta el mensaje en texto; la disponibilidad siempre la resuelve el
-  mismo servicio que usa el formulario.
+- **El asistente no decide nada:** el texto libre lo lee un `Interprete`
+  detrás de una interfaz (`InterpreteReglas` con reglas y expresiones
+  regulares por defecto; `InterpreteLlm` solo si hay `LLM_API_KEY`, con
+  validación y respaldo automático a las reglas). Su lectura se valida con el
+  esquema compartido `interpretacionSchema` y después la disponibilidad y la
+  creación de la reserva pasan por `ReservaService`, igual que el formulario.
+  Las sesiones del chat quedan en memoria (la conversación es volátil), pero
+  las reservas que crea van al repositorio configurado (PostgreSQL o memoria).
 
 ---
 
@@ -182,9 +192,9 @@ mismo cambio se guarda sin problemas.
 | 3   | Actualización optimista con reversión, aviso y fallo provocable      | `apps/client/src/paginas/PaginaPanel.tsx` (`useMutation` con `onMutate`/`onError`)                          | `apps/client/src/paginas/PaginaPanel.test.tsx` (optimista + reversión), `apps/server/src/apiReservas.test.ts` (`SIMULAR_FALLO` → 500)        | `npm test` y `SIMULAR_FALLO=true npm run dev` |
 | 4   | Filtros y página del listado en la URL (compartible, atrás/adelante) | `apps/client/src/paginas/PaginaPanel.tsx` (`useSearchParams`)                                               | `PaginaPanel.test.tsx` (URL) + `e2e/tests/flujo.spec.ts` (aplicar filtro y recargar)                                                         | `npm test`, `npm run e2e`                     |
 | 5   | Búsqueda que descarta respuestas viejas (desorden)                   | `PaginaPanel.tsx` (clave por parámetros) + `apps/client/src/api/cliente.ts` (`AbortSignal`)                 | `PaginaPanel.test.tsx` → "solo se muestra el resultado de la última búsqueda"                                                                | `npm test`                                    |
-| 6   | Estados de carga, error y vacío                                      | `PaginaPanel.tsx`, `apps/client/src/componentes/FormularioReserva.tsx`                                      | `PaginaPanel.test.tsx` y `FormularioReserva.test.tsx` (estados)                                                                              | `npm test`; capturas en `MANUAL.md`           |
+| 6   | Estados de carga, error y vacío                                      | `PaginaPanel.tsx`, `FormularioReserva.tsx`, `PaginaAsistente.tsx`                                           | `PaginaPanel.test.tsx`, `FormularioReserva.test.tsx` y `PaginaAsistente.test.tsx` (estados)                                                  | `npm test`; capturas en `MANUAL.md`           |
 | 7   | Flujo usable solo con teclado, foco visible, etiquetas               | `FormularioReserva.tsx` (foco al primer inválido, `aria-describedby`), `componentes/Layout.tsx` (skip link) | `e2e/tests/flujo.spec.ts` → "crea una reserva usando solo el teclado"                                                                        | `npm run e2e`                                 |
-| 8   | Prueba punta a punta con un solo comando                             | `e2e/playwright.config.ts` (`webServer` levanta todo)                                                       | `e2e/tests/flujo.spec.ts` (3 pruebas)                                                                                                        | `npm run e2e`                                 |
+| 8   | Prueba punta a punta con un solo comando                             | `e2e/playwright.config.ts` (`webServer` levanta todo)                                                       | `e2e/tests/flujo.spec.ts` y `e2e/tests/asistente.spec.ts` (4 pruebas)                                                                        | `npm run e2e`                                 |
 
 ---
 
@@ -212,7 +222,9 @@ mismo cambio se guarda sin problemas.
 ├── apps/
 │   ├── client/          # React + Vite (puerto 5173)
 │   └── server/          # Express + tsx (puerto 3001)
-│       └── src/db/      # esquema.sql de PostgreSQL, preparación y db:setup
+│       └── src/
+│           ├── asistente/   # Interprete del chat: reglas y LLM opcional
+│           └── db/          # esquema.sql de PostgreSQL, preparación y db:setup
 ├── packages/
 │   └── shared/          # esquemas Zod, tipos y constantes (fuente única)
 ├── e2e/                 # Playwright: pruebas punta a punta y capturas

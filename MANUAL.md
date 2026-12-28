@@ -12,10 +12,12 @@ Fulbito sirve para **reservar un turno en una cancha de fútbol** y para
 **gestionar esas reservas** desde un panel: buscarlas, filtrarlas, cancelarlas
 y marcar la seña como pagada.
 
-Hay dos pantallas:
+Hay tres pantallas:
 
 - **Nueva reserva** (`/reservas/nueva`): el formulario para reservar.
 - **Reservas** (`/reservas`): el panel con el listado de todas las reservas.
+- **Asistente** (`/asistente`): un chat, como WhatsApp, donde le pedís el
+  turno con palabras y él lo reserva por vos.
 
 ---
 
@@ -136,6 +138,34 @@ Los filtros y la página viven en la **barra de direcciones**:
 3. La columna **Seña** pasa a _Pagada_ al instante (también es optimista) y el
    botón desaparece, porque la acción ya no corresponde.
 
+### 6. Reservar con el asistente por chat
+
+![Conversación con el asistente que termina en reserva confirmada](docs/capturas/06-asistente.png)
+
+1. Entrá a **Asistente** (arriba, al lado de Reservas).
+2. Escribí el pedido como lo dirías por WhatsApp, por ejemplo
+   _"¿Hay cancha mañana a las 21?"_, y tocá **Enviar** (o presioná Enter).
+3. El asistente responde si ese turno está libre, por ejemplo _"Encontré
+   lugar: Cancha 1 el … a las 21:00 está libre. ¿Confirmo la reserva?"_.
+   Si está ocupado, lista otros turnos libres del mismo día.
+4. Respondé **sí** (con acento o sin acento).
+5. Decí tu **nombre y teléfono**, por ejemplo _"Ana Pérez 1199887766"_, y
+   recibís la confirmación _"¡Listo! Reserva confirmada…"_.
+6. La reserva **no vive en el chat**: aparece en **Reservas** como cualquier
+   otra, con seña pendiente.
+
+Detalles útiles:
+
+- También se entienden fechas como _hoy_, _mañana_, _pasado mañana_ o
+  _2030-06-10_, y los tipos _fútbol 5_ y _fútbol 7_.
+- Si cambias de idea, pedí otra fecha u horario en cualquier momento y el
+  asistente vuelve a ofrecerte turnos.
+- El chat recuerda lo que le pediste mientras la conversación dure; si
+  reiniciás el servidor, la conversación empieza de cero (las reservas hechas
+  no se pierden).
+- La disponibilidad no la decide el chat: la consulta al mismo sistema que
+  usa el formulario, así que nunca te ofrece un turno ocupado.
+
 ---
 
 ## Errores comunes y qué hacer
@@ -148,6 +178,10 @@ Los filtros y la página viven en la **barra de direcciones**:
 | _"No se pudo guardar el cambio. Probá de nuevo."_ en un aviso rojo al cancelar o marcar una seña, y **la fila vuelve a como estaba**                                                        | La aplicación está corriendo con la variable `SIMULAR_FALLO=true` (sirve para probar este caso)                                  | Detené la terminal (`Ctrl+C`) y volvé a correr `npm run dev` **sin** esa variable; probá de nuevo. Si no hay ninguna variable rara, revisá que la terminal no muestre errores |
 | _"No hay reservas con esos filtros"_ en el panel                                                                                                                                            | Los filtros activos no dejaron resultados                                                                                        | Tocá **Limpiar filtros** o aflojá alguno (por ejemplo quitá la fecha)                                                                                                         |
 | _"No hay horarios libres para esa fecha"_ en el formulario                                                                                                                                  | Ese día ya tiene todos los turnos ocupados en esa cancha                                                                         | Probá con otra fecha u otra cancha                                                                                                                                            |
+| En el chat: _"No pudimos enviar el mensaje."_ con botón **Reintentar**                                                                                                                      | Falló la conexión con el servidor en ese momento                                                                                 | Tocá **Reintentar**; si insiste, revisá que la terminal siga corriendo `npm run dev`                                                                                          |
+| El asistente responde _"Ese horario está ocupado"_ y lista otros turnos libres                                                                                                              | Ese turno ya estaba reservado (lo consulta al mismo sistema que usa el formulario)                                               | Decile otra fecha u horario, por ejemplo _"mejor el sábado a las 20"_                                                                                                         |
+| El asistente responde _"Elegí un horario entre 16:00 y 23:00"_                                                                                                                              | Pediste un turno fuera del horario de atención (por ejemplo "a las 9")                                                           | Pedile un turno entre las 16:00 y las 23:00                                                                                                                                   |
+| El asistente responde _"La fecha no puede ser pasada"_                                                                                                                                      | El pedido traía una fecha pasada                                                                                                 | Pedile una fecha de hoy en adelante                                                                                                                                           |
 | _"No pudimos cargar las reservas."_ / _"No pudimos cargar los horarios."_ con botón **Reintentar**                                                                                          | Falló la conexión con el servidor en ese momento                                                                                 | Tocá **Reintentar**; si insiste, revisá que la terminal siga corriendo `npm run dev`                                                                                          |
 | _"No pudimos cargar las canchas. Revisá que el servidor esté corriendo."_                                                                                                                   | El servidor no está levantado                                                                                                    | Ejecutá `npm run dev` en la terminal y recargá la página                                                                                                                      |
 | La terminal muestra _"No se pudo abrir la base de datos de PostgreSQL"_ y el servidor no arranca                                                                                            | La contraseña o la URL de `DATABASE_URL` (en `.env`) están mal, falta la base o el servidor de PostgreSQL está apagado           | Revisá la contraseña en `.env`, que PostgreSQL esté corriendo y ejecutá `npm run db:setup` una vez; después `npm run dev`                                                     |
