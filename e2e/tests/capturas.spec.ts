@@ -51,4 +51,19 @@ test('genera las capturas del manual', async ({ page }) => {
   await fila.getByRole('button', { name: 'Cancelar' }).click();
   await expect(fila).toContainText('Cancelada');
   await page.screenshot({ path: path.join(CARPETA, '04-cancelar-reserva.png'), fullPage: true });
+
+  // 6) Asistente: el chat entiende el pedido, ofrece el turno y arma la
+  //    reserva por conversación (fase 8).
+  await page.goto('/asistente');
+  const chat = page.getByLabel('Mensaje para el asistente');
+  await chat.fill('¿Hay cancha el 2030-06-10 a las 21?');
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.getByText(/Encontré lugar/)).toBeVisible();
+  await chat.fill('sí');
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.getByText(/nombre y teléfono/)).toBeVisible();
+  await chat.fill('Ana Pérez 1199887766');
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.getByText(/Reserva confirmada/)).toBeVisible();
+  await page.screenshot({ path: path.join(CARPETA, '06-asistente.png'), fullPage: true });
 });
