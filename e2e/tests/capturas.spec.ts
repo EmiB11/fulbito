@@ -35,17 +35,20 @@ test('genera las capturas del manual', async ({ page }) => {
     fullPage: true,
   });
 
-  // 4) Marcar la seña como pagada (antes de cancelar: la acción requiere
-  //    reserva confirmada con seña pendiente).
+  // 5) Marcar la seña como pagada. Es el paso 5 del manual pero se ejecuta
+  //    antes de cancelar: la acción solo aparece mientras la reserva siga
+  //    confirmada con seña pendiente.
   await fila.getByRole('button', { name: 'Marcar seña pagada' }).click();
   await expect(fila).toContainText('Pagada');
   await page.screenshot({
-    path: path.join(CARPETA, '04-marcar-sena-pagada.png'),
+    path: path.join(CARPETA, '05-marcar-sena-pagada.png'),
     fullPage: true,
   });
 
-  // 5) Cancelar la reserva: la fila queda cancelada.
+  // 4) Cancelar la reserva: la fila queda cancelada. Se captura al final
+  //    porque antes hay que marcar la seña (la acción solo aparece mientras
+  //    la reserva siga confirmada).
   await fila.getByRole('button', { name: 'Cancelar' }).click();
   await expect(fila).toContainText('Cancelada');
-  await page.screenshot({ path: path.join(CARPETA, '05-cancelar-reserva.png'), fullPage: true });
+  await page.screenshot({ path: path.join(CARPETA, '04-cancelar-reserva.png'), fullPage: true });
 });
