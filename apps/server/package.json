@@ -4,12 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "db:setup": "tsx src/db/cli.ts",
     "dev": "tsx watch src/index.ts",
     "check": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
     "@fulbito/shared": "*",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "pg": "^8.23.1"
   },

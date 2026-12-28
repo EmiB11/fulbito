@@ -2,8 +2,13 @@ import type { Reserva } from '@fulbito/shared';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { cargarVariablesDeEntorno } from '../config';
 import { crearBaseDeDatosSiNoExiste } from '../db/prepararBaseDatos';
 import { ReservaRepositoryPostgres } from './ReservaRepositoryPostgres';
+
+// Permite que `DATABASE_URL` (y `DATABASE_URL_TEST`) vengan del `.env`
+// del repositorio, igual que en el servidor.
+cargarVariablesDeEntorno();
 
 /**
  * Tests de integración con PostgreSQL real.

@@ -33,6 +33,10 @@ export default defineConfig({
       cwd: '..',
       reuseExistingServer: true,
       timeout: 60_000,
+      // Los e2e corren siempre con el repositorio en memoria (datos
+      // frescos y deterministas en cada corrida), aunque exista un .env
+      // con DATABASE_URL: dotenv no pisa variables ya definidas.
+      env: { ...process.env, DATABASE_URL: '' },
     },
     {
       command: 'npm run dev -w @fulbito/client',

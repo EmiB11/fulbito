@@ -3,6 +3,15 @@
  * Si un valor no es válido, se usa el valor por defecto en lugar de fallar.
  */
 
+import { fileURLToPath } from 'node:url';
+
+import { config as cargarArchivoEnv } from 'dotenv';
+
+/** Carga el archivo `.env` de la raíz del proyecto, si existe. */
+export function cargarVariablesDeEntorno(): void {
+  cargarArchivoEnv({ path: fileURLToPath(new URL('../../../.env', import.meta.url)) });
+}
+
 /** Puerto del servidor (`PORT`). */
 export function leerPuerto(): number {
   const valor = Number(process.env.PORT ?? 3001);
@@ -18,4 +27,14 @@ export function leerLatenciaMs(): number {
 /** Si es `true`, `PATCH /api/reservas/:id` responde 500 (`SIMULAR_FALLO`). */
 export function leerSimularFallo(): boolean {
   return process.env.SIMULAR_FALLO === 'true';
+}
+
+/**
+ * URL de conexión a PostgreSQL (`DATABASE_URL`).
+ * Si está vacía o no está definida, devuelve `undefined` y la aplicación
+ * usa el repositorio en memoria.
+ */
+export function leerDatabaseUrl(): string | undefined {
+  const valor = process.env.DATABASE_URL?.trim();
+  return valor ? valor : undefined;
 }
