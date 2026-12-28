@@ -1,6 +1,10 @@
 import express from 'express';
 
-import { leerLatenciaMs, leerSimularFallo } from './config';
+import { AsistenteService } from './asistente/AsistenteService';
+import type { Interprete } from './asistente/Interprete';
+import { InterpreteLlm } from './asistente/InterpreteLlm';
+import { InterpreteReglas } from './asistente/InterpreteReglas';
+import { leerLatenciaMs, leerLlmApiKey, leerSimularFallo } from './config';
 import { manejarErrores } from './middlewares/errores';
 import { latencia } from './middlewares/latencia';
 import type { ReservaRepository } from './repository/ReservaRepository';
@@ -17,6 +21,8 @@ export type ConfiguracionApp = {
   simularFallo?: boolean;
   /** URL de PostgreSQL. Si se omite, se usa el repositorio en memoria. */
   databaseUrl?: string;
+  /** Clave del LLM opcional del asistente. Si se omite, `LLM_API_KEY`. */
+  llmApiKey?: string;
 };
 
 /**
@@ -50,11 +56,18 @@ export async function crearApp(configuracion: ConfiguracionApp = {}): Promise<ex
 
   const servicio = new ReservaService(repositorio);
 
+  // Intérprete del chat: reglas (sin API externa) por defecto; con
+  // LLM_API_KEY definida, la implementación opcional con LLM.
+  const llmApiKey = configuracion.llmApiKey ?? leerLlmApiKey();
+  const interprete: Interprete =
+    llmApiKey === undefined ? new InterpreteReglas() : new InterpreteLlm(llmApiKey);
+  const asistente = new AsistenteService(servicio, interprete);
+
   const app = express();
   app.use(express.json());
   app.use(latencia(latenciaMs));
 
-  app.use('/api', crearRutas(servicio, { simularFallo }));
+  app.use('/api', crearRutas(servicio, asistente, { simularFallo }));
 
   // Ruta desconocida dentro de /api.
   app.use('/api', (_req, res) => {

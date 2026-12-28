@@ -4,3 +4,4 @@ export * from './fechas';
 export * from './tipos';
 export * from './esquemas/reserva';
 export * from './esquemas/consulta';
+export * from './esquemas/asistente';

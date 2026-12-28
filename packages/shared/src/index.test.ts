@@ -8,6 +8,8 @@ describe('punto de entrada del paquete compartido', () => {
     expect(compartido.reservaPatchSchema).toBeDefined();
     expect(compartido.listadoReservasQuerySchema).toBeDefined();
     expect(compartido.disponibilidadQuerySchema).toBeDefined();
+    expect(compartido.asistenteMensajeSchema).toBeDefined();
+    expect(compartido.interpretacionSchema).toBeDefined();
   });
 
   it('exporta las constantes de horario y paginación', () => {

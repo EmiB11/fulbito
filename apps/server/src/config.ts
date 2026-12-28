@@ -30,6 +30,15 @@ export function leerSimularFallo(): boolean {
 }
 
 /**
+ * Clave del LLM opcional del asistente (`LLM_API_KEY`).
+ * Sin esta variable se usa `InterpreteReglas` (sin API externa).
+ */
+export function leerLlmApiKey(): string | undefined {
+  const valor = process.env.LLM_API_KEY?.trim();
+  return valor ? valor : undefined;
+}
+
+/**
  * URL de conexión a PostgreSQL (`DATABASE_URL`).
  * Si está vacía o no está definida, devuelve `undefined` y la aplicación
  * usa el repositorio en memoria.

@@ -1,4 +1,5 @@
 import {
+  asistenteMensajeSchema,
   disponibilidadQuerySchema,
   listadoReservasQuerySchema,
   reservaInputSchema,
@@ -6,6 +7,8 @@ import {
 } from '@fulbito/shared';
 import { Router } from 'express';
 
+import type { AsistenteService } from '../asistente/AsistenteService';
+import { crearAsistenteController } from '../controllers/asistenteController';
 import { crearCanchasController } from '../controllers/canchasController';
 import { crearDisponibilidadController } from '../controllers/disponibilidadController';
 import { crearReservasController } from '../controllers/reservasController';
@@ -17,12 +20,17 @@ import type { ReservaService } from '../services/ReservaService';
  * validación con el esquema compartido antes de llegar a su controlador:
  * la capa HTTP nunca ve datos sin validar.
  */
-export function crearRutas(servicio: ReservaService, opciones: { simularFallo: boolean }): Router {
+export function crearRutas(
+  servicio: ReservaService,
+  asistente: AsistenteService,
+  opciones: { simularFallo: boolean },
+): Router {
   const router = Router();
 
   const canchas = crearCanchasController(servicio);
   const disponibilidad = crearDisponibilidadController(servicio);
   const reservas = crearReservasController(servicio, opciones);
+  const asistenteController = crearAsistenteController(asistente);
 
   router.get('/canchas', canchas.listar);
   router.get(
@@ -33,6 +41,11 @@ export function crearRutas(servicio: ReservaService, opciones: { simularFallo: b
   router.get('/reservas', validar(listadoReservasQuerySchema, 'query'), reservas.listar);
   router.post('/reservas', validar(reservaInputSchema, 'body'), reservas.crear);
   router.patch('/reservas/:id', validar(reservaPatchSchema, 'body'), reservas.actualizar);
+  router.post(
+    '/asistente/mensaje',
+    validar(asistenteMensajeSchema, 'body'),
+    asistenteController.mensaje,
+  );
 
   return router;
 }
