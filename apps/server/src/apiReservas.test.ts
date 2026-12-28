@@ -16,7 +16,9 @@ describe('POST /api/reservas — validación compartida (punto 2)', () => {
   it('responde 400 con exactamente el mismo mensaje que define el esquema', async () => {
     const datosInvalidos = { ...reservaValida, telefono: 'abc' };
 
-    const respuesta = await request(await crearApp()).post('/api/reservas').send(datosInvalidos);
+    const respuesta = await request(await crearApp())
+      .post('/api/reservas')
+      .send(datosInvalidos);
 
     expect(respuesta.status).toBe(400);
     expect(respuesta.body.codigo).toBe('VALIDACION');
@@ -63,7 +65,9 @@ describe('POST /api/reservas — validación compartida (punto 2)', () => {
   });
 
   it('crea la reserva con estado confirmada y seña pendiente', async () => {
-    const respuesta = await request(await crearApp()).post('/api/reservas').send(reservaValida);
+    const respuesta = await request(await crearApp())
+      .post('/api/reservas')
+      .send(reservaValida);
 
     expect(respuesta.status).toBe(201);
     expect(respuesta.body.id).toBeTruthy();
@@ -124,7 +128,9 @@ describe('PATCH /api/reservas/:id', () => {
   });
 
   it('responde 400 si el cuerpo no trae ningún campo', async () => {
-    const respuesta = await request(await crearApp()).patch('/api/reservas/cualquiera').send({});
+    const respuesta = await request(await crearApp())
+      .patch('/api/reservas/cualquiera')
+      .send({});
 
     expect(respuesta.status).toBe(400);
     expect(respuesta.body.errores).toEqual([

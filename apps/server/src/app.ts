@@ -30,9 +30,7 @@ export type ConfiguracionApp = {
  * Se separa del arranque (`index.ts`) para que los tests de Supertest
  * puedan crear una instancia aislada, con sus propios datos.
  */
-export async function crearApp(
-  configuracion: ConfiguracionApp = {},
-): Promise<express.Express> {
+export async function crearApp(configuracion: ConfiguracionApp = {}): Promise<express.Express> {
   const latenciaMs = configuracion.latenciaMs ?? leerLatenciaMs();
   const simularFallo = configuracion.simularFallo ?? leerSimularFallo();
 

@@ -21,7 +21,8 @@ Hay dos pantallas:
 
 ## Cómo levantarla y entrar
 
-1. Asegurate de tener **Node.js** instalado (versión 20 o superior).
+1. Asegurate de tener **Node.js** instalado (versión 20 o superior) y, si
+   querés que los datos se guarden de verdad, **PostgreSQL**.
 2. Abrí una terminal (carpeta del proyecto) y ejecutá:
 
    ```bash
@@ -33,10 +34,30 @@ Hay dos pantallas:
 http://localhost:3001/api` y `Local: http://localhost:5173`.
 4. Abrí **http://localhost:5173** en el navegador. Listo.
 
-> **Dato importante:** las reservas se guardan en memoria (no hay base de
-> datos). Si reiniciás la app (detenés la terminal con `Ctrl+C` y volvés a
-> correr `npm run dev`), todo vuelve a los datos de ejemplo: 3 canchas y 40
-> reservas. Esto es normal en esta versión.
+> **Importante:** el servidor lee el archivo `.env` **solo al arrancar**. Si
+> ya lo tenías corriendo cuando lo creaste, detenilo con `Ctrl+C` y volvé a
+> correr `npm run dev`.
+
+### Para que los datos no se pierdan (PostgreSQL)
+
+Con los pasos de arriba, si no hay base configurada, las reservas se guardan
+**en memoria**: si reiniciás la app (`Ctrl+C` y otra vez `npm run dev`),
+vuelven los datos de ejemplo. Para que todo **quede guardado en PostgreSQL**,
+hacé estos pasos **una sola vez**, antes del primer `npm run dev`:
+
+1. Copiá el archivo `.env.example` como `.env` (en Windows:
+   `copy .env.example .env`) y completá la contraseña de PostgreSQL en la
+   línea `DATABASE_URL`.
+2. Ejecutá:
+
+   ```bash
+   npm run db:setup
+   ```
+
+   (crea la base, las tablas y, si la base está vacía, los datos de ejemplo).
+
+3. Ahora sí, `npm run dev`. En la terminal vas a ver
+   `(datos en PostgreSQL)` y, al reiniciar, **todo lo guardado sigue ahí**.
 
 ---
 
@@ -129,6 +150,7 @@ Los filtros y la página viven en la **barra de direcciones**:
 | _"No hay horarios libres para esa fecha"_ en el formulario                                                                                                                                  | Ese día ya tiene todos los turnos ocupados en esa cancha                                                                         | Probá con otra fecha u otra cancha                                                                                                                                            |
 | _"No pudimos cargar las reservas."_ / _"No pudimos cargar los horarios."_ con botón **Reintentar**                                                                                          | Falló la conexión con el servidor en ese momento                                                                                 | Tocá **Reintentar**; si insiste, revisá que la terminal siga corriendo `npm run dev`                                                                                          |
 | _"No pudimos cargar las canchas. Revisá que el servidor esté corriendo."_                                                                                                                   | El servidor no está levantado                                                                                                    | Ejecutá `npm run dev` en la terminal y recargá la página                                                                                                                      |
+| La terminal muestra _"No se pudo abrir la base de datos de PostgreSQL"_ y el servidor no arranca                                                                                            | La contraseña o la URL de `DATABASE_URL` (en `.env`) están mal, falta la base o el servidor de PostgreSQL está apagado           | Revisá la contraseña en `.env`, que PostgreSQL esté corriendo y ejecutá `npm run db:setup` una vez; después `npm run dev`                                                     |
 | Apretás **Reservar** y no pasa nada visible                                                                                                                                                 | Los errores se muestran **arriba, junto a cada campo** (por ejemplo junto a Teléfono), y el foco salta al primer campo con error | Mirá los mensajes en rojo junto a los campos y completá lo que falte                                                                                                          |
 
 ---
